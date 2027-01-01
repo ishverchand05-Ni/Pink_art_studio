@@ -1,0 +1,59 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pink Art Studio</title>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#e91e78">
+<meta name="claude:search" content="A pink drawing app with neon, rainbow and spray brushes, shapes, fill, mirror mode, photo drawing, replay and save.">
+<style>
+*{box-sizing:border-box}:root{padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+html,body{height:100%;margin:0}body{display:flex;flex-direction:column;background:linear-gradient(160deg,#ffd6e8,#ffb3d1);font:14px system-ui;color:#7a1245}
+h1{font-size:18px;margin:6px;text-align:center}#wrap{flex:1;min-height:0;margin:0 8px;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 16px #d6337155}
+canvas{width:100%;height:100%;touch-action:none;display:block}.row{display:flex;gap:5px;padding:4px 8px;overflow-x:auto;align-items:center;flex-shrink:0}
+button,label{background:#fff;color:#a3155c;border:0;border-radius:20px;padding:8px 12px;white-space:nowrap;font-size:14px}.on{background:#e91e78;color:#fff}input[type=range]{min-width:90px;accent-color:#e91e78}
+</style>
+<h1><svg viewBox="0 0 200 200" width="30" height="30" style="vertical-align:middle"><rect width="200" height="200" rx="46" fill="#e91e78"/><path d="M100 164C60 136 34 112 34 82c0-22 16-38 35-38 14 0 25 8 31 20 6-12 17-20 31-20 19 0 35 16 35 38 0 30-26 54-66 82z" fill="#fff"/><path d="M105 103L157 38l13 11-52 65c-5 14-18 17-32 14 11-6 8-20 19-25z" fill="#7a1245"/></svg> Pink Art Studio</h1><div id="wrap"><canvas id="c"></canvas></div>
+<div class="row" id="tools"></div>
+<div class="row" id="emo" style="display:none;font-size:24px"></div>
+<div class="row"><input type="color" id="col" value="#e91e78">Size<input type="range" id="size" min="1" max="60" value="8">Halka<input type="range" id="al" min="10" max="100" value="100"></div>
+<div class="row"><button id="un">↶ Undo</button><button id="re">↷ Redo</button><button id="mir">🦋 Mirror</button><button id="play">🎬 Replay</button><label>🖼 Photo<input type="file" id="photo" accept="image/*" hidden></label><button id="save" hidden>💾 Save</button><button id="clr">🗑 Clear</button></div>
+<script>
+const $=i=>document.getElementById(i),c=$('c'),x=c.getContext('2d',{willReadFrequently:true});
+c.width=c.clientWidth*1.5;c.height=c.clientHeight*1.5;
+let tool='pencil',mirror=false,ops=[],redo=[],cur=null,busy=0;
+for(const [t,n] of Object.entries({pencil:'✏️ Pencil',marker:'🖍 Marker',neon:'✨ Neon',rainbow:'🌈 Rainbow',spray:'💨 Spray',erase:'🧽 Eraser',fill:'🪣 Fill',line:'／ Line',rect:'▭ Box',circle:'◯ Circle',heart:'💖 Heart',emoji:'😘 Emoji'})){
+const b=document.createElement('button');b.textContent=n;b.className=t==tool?'on':'';b.onclick=()=>{tool=t;[...$('tools').children].forEach(e=>e.className=e==b?'on':'');$('emo').style.display=t=='emoji'?'flex':'none'};$('tools').append(b)}
+let emoji='😘';
+for(const m of ['😘','😍','😂','😎','🥳','😭','❤️','🌸','🦋','⭐','🔥','👑','🎉','🐱','🌈','👍']){const b=document.createElement('button');b.textContent=m;b.className=m==emoji?'on':'';b.onclick=()=>{emoji=m;[...$('emo').children].forEach(e=>e.className=e==b?'on':'')};$('emo').append(b)}
+function fill(o){const w=c.width,h=c.height,im=x.getImageData(0,0,w,h),d=im.data,[sx,sy]=o.p[0].map(Math.round);if(sx<0||sy<0||sx>=w||sy>=h)return;
+const i0=(sy*w+sx)*4,old=d.slice(i0,i0+3),n=[1,3,5].map(i=>parseInt(o.col.slice(i,i+2),16)),seen=new Uint8Array(w*h),st=[sy*w+sx];
+while(st.length){const p=st.pop();if(seen[p])continue;seen[p]=1;const i=p*4;if(Math.abs(d[i]-old[0])+Math.abs(d[i+1]-old[1])+Math.abs(d[i+2]-old[2])>90)continue;
+d.set(n,i);d[i+3]=255;if(p%w)st.push(p-1);if(p%w<w-1)st.push(p+1);if(p>=w)st.push(p-w);if(p<w*(h-1))st.push(p+w)}x.putImageData(im,0,0)}
+function seg(o,i){const a=o.p[Math.max(0,i-1)],b=o.p[i],s=o.size;x.save();x.globalAlpha=o.al;x.lineCap=x.lineJoin='round';x.lineWidth=s;
+let col=o.tool=='erase'?'#ffffff':o.tool=='rainbow'?`hsl(${i*8%360},90%,55%)`:o.col;x.strokeStyle=x.fillStyle=col;
+if(o.tool=='neon'){x.shadowColor=col;x.shadowBlur=s*2;x.strokeStyle='#fff';x.lineWidth=s/2}
+if(o.tool=='marker'){x.globalAlpha=o.al*.35;x.lineWidth=s*2}
+if(o.tool=='spray'){for(let k=0;k<25;k++){const r=((i*97+k*37)%101)/101*s*1.8,t=i*13+k*2.4;x.fillRect(b[0]+r*Math.cos(t),b[1]+r*Math.sin(t),2,2)}}
+else{x.beginPath();x.moveTo(...a);x.lineTo(...b);x.stroke()}x.restore()}
+function shape(o){const a=o.p[0],b=o.p.at(-1),dx=b[0]-a[0],dy=b[1]-a[1],r=Math.hypot(dx,dy);x.save();x.globalAlpha=o.al;x.strokeStyle=x.fillStyle=o.col;x.lineWidth=o.size;x.lineCap='round';x.beginPath();
+if(o.tool=='emoji'){x.font=Math.max(o.size*4,r*2)+'px system-ui';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#000';x.fillText(o.e,...a);x.restore();return}
+if(o.tool=='line'){x.moveTo(...a);x.lineTo(...b)}if(o.tool=='rect')x.rect(...a,dx,dy);if(o.tool=='circle')x.arc(...a,r,0,7);
+if(o.tool=='heart'){const k=Math.max(r,30)/16;for(let t=0;t<6.3;t+=.05)x.lineTo(a[0]+k*16*Math.sin(t)**3,a[1]-k*(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t)));x.fill()}else x.stroke();x.restore()}
+const isShape=o=>['line','rect','circle','heart','emoji'].includes(o.tool);
+const flip=o=>({...o,p:o.p.map(([a,b])=>[c.width-a,b])});
+function one(o){if(o.img){const k=Math.min(c.width/o.img.width,c.height/o.img.height),w=o.img.width*k,h=o.img.height*k;x.drawImage(o.img,(c.width-w)/2,(c.height-h)/2,w,h);return}
+if(o.tool=='fill')fill(o);else if(isShape(o))shape(o);else o.p.forEach((_,i)=>seg(o,i));if(o.m)one({...flip(o),m:false})}
+function white(){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height)}
+function draw(){white();ops.forEach(one)}
+const pos=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
+c.onpointerdown=e=>{if(busy||cur)return;c.setPointerCapture(e.pointerId);cur={tool,e:emoji,col:$('col').value,size:$('size').value*1.5,al:$('al').value/100,m:mirror,p:[pos(e)]};
+if(tool=='emoji')one(cur);if(tool=='fill'){ops.push(cur);one(cur);cur=null;redo=[]}else if(!isShape(cur)){seg(cur,0);if(mirror)seg(flip(cur),0)}};
+c.onpointermove=e=>{if(!cur)return;cur.p.push(pos(e));if(isShape(cur)){draw();one(cur)}else{const i=cur.p.length-1;seg(cur,i);if(cur.m)seg(flip(cur),i)}};
+c.onpointerup=c.onpointercancel=()=>{if(!cur)return;ops.push(cur);cur=null;redo=[];draw()};
+$('un').onclick=()=>{if(!busy&&ops.length){redo.push(ops.pop());draw()}};
+$('re').onclick=()=>{if(!busy&&redo.length){ops.push(redo.pop());draw()}};
+$('clr').onclick=()=>{if(busy)return;const b=$('clr');if(b.className){ops=[];redo=[];draw();b.className='';b.textContent='🗑 Clear'}else{b.className='on';b.textContent='Pakka? Dobara dabao';setTimeout(()=>{b.className='';b.textContent='🗑 Clear'},3000)}};
+$('mir').onclick=()=>{mirror=!mirror;$('mir').className=mirror?'on':''};
+$('play').onclick=async()=>{if(busy)return;busy=1;white();const wait=()=>new Promise(requestAnimationFrame);
+for(const o of ops){if(o.img||o.tool=='fill'||isShape(o)){one(o);await wait()}else for(let i=0;i<o.p.length;i++){seg(o,i);if(o.m)seg(flip(o),i);if(i%2==0)await wait()}}busy=0};
+$('photo').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{ops.push({img});redo=[];draw()};img.src=URL.createObjectURL(f);e.target.value=''};
+white();
+$('save').hidden=false;$('save').onclick=()=>c.toBlob(b=>{const l=document.createElement('a');l.href=URL.createObjectURL(b);l.download='meri-drawing.png';l.click()});
+</script>
